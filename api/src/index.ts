@@ -1,16 +1,11 @@
 import { Hono } from 'hono'
 import type { Context, Next } from 'hono'
+import type { AppEnv } from './env'
+import { registerShelves } from './shelves'
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie'
 import { sign, verify } from 'hono/jwt'
 
-type Bindings = {
-  DB: D1Database
-  FILES: R2Bucket
-  ADMIN_PASSWORD: string
-  JWT_SECRET: string
-}
-type Variables = { userId: string }
-type AppContext = Context<{ Bindings: Bindings; Variables: Variables }>
+type AppContext = Context<AppEnv>
 
 type Format = 'epub' | 'pdf' | 'txt'
 
@@ -26,7 +21,7 @@ const CONTENT_TYPES: Record<Format, string> = {
   txt: 'text/plain; charset=utf-8',
 }
 
-const app = new Hono<{ Bindings: Bindings; Variables: Variables }>()
+const app = new Hono<AppEnv>()
 
 // ---------- 유틸 ----------
 
@@ -266,7 +261,10 @@ app.delete('/api/books/:id', requireAuth, async (c) => {
     .first<{ file_hash: string }>()
   if (!book) return c.json({ error: 'not_found' }, 404)
 
-  await c.env.DB.prepare('DELETE FROM books WHERE id = ? AND user_id = ?').bind(c.req.param('id'), userId).run()
+  await c.env.DB.batch([
+    c.env.DB.prepare('DELETE FROM shelf_books WHERE book_id = ?').bind(c.req.param('id')),
+    c.env.DB.prepare('DELETE FROM books WHERE id = ? AND user_id = ?').bind(c.req.param('id'), userId),
+  ])
 
   // 다른 책이 같은 파일을 쓰고 있지 않을 때만 R2 객체를 지운다.
   const still = await c.env.DB.prepare('SELECT 1 AS x FROM books WHERE file_hash = ? LIMIT 1')
@@ -275,6 +273,8 @@ app.delete('/api/books/:id', requireAuth, async (c) => {
   if (!still) await c.env.FILES.delete(r2Key(book.file_hash))
   return c.json({ ok: true })
 })
+
+registerShelves(app, requireAuth)
 
 app.notFound((c) => c.json({ error: 'not_found' }, 404))
 
