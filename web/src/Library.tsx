@@ -19,6 +19,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { api, ApiError, type Book, type Shelf } from './api'
 import { errorText, explain } from './text'
 import { ShelfEditor, ShelfPicker } from './ShelfDialogs'
+import { Reader } from './reader/Reader'
 
 const MAX_BYTES = 50 * 1024 * 1024
 /** 'all' | 'unread' | 책장 id */
@@ -32,6 +33,7 @@ export function Library({ onLogout }: { onLogout: () => void }) {
   const [uploading, setUploading] = useState(false)
   const [editing, setEditing] = useState<Shelf | 'new' | null>(null)
   const [pickerFor, setPickerFor] = useState<string | null>(null)
+  const [reading, setReading] = useState<Book | null>(null)
   const input = useRef<HTMLInputElement>(null)
 
   // 마우스는 살짝 끌면, 터치는 길게 눌러야 드래그가 시작된다 (스크롤과 구분).
@@ -96,12 +98,23 @@ export function Library({ onLogout }: { onLogout: () => void }) {
     await refresh()
   }
 
-  const open = async (book: Book) => {
-    // 뷰어는 3단계에서 구현. 지금은 "열었음"만 기록해 레드닷이 사라지는 흐름을 확인한다.
-    await api.markOpened(book.id).catch(() => undefined)
-    setMessage(`"${book.title}" — 뷰어는 다음 단계에서 구현됩니다.`)
-    await refresh()
+  // 읽기 화면은 브라우저 기록에 한 칸을 쌓는다. 그래서 뒤로가기(Android 뒤로 버튼 포함)가 서재로 돌아오기가 된다.
+  const open = (book: Book) => {
+    history.pushState({ reading: book.id }, '')
+    setReading(book)
   }
+  const closeReader = useCallback(() => {
+    if (history.state?.reading) history.back()
+    else setReading(null)
+  }, [])
+  useEffect(() => {
+    const onPop = () => {
+      setReading(null)
+      void refresh() // 읽는 동안 바뀐 "안 읽음" 상태를 반영
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [refresh])
 
   const remove = async (book: Book) => {
     if (!confirm(`"${book.title}"을(를) 삭제할까요? 모든 책장에서도 빠집니다.`)) return
@@ -163,6 +176,8 @@ export function Library({ onLogout }: { onLogout: () => void }) {
 
   const pickerBook = pickerFor ? bookById.get(pickerFor) : undefined
   const sortable = !!shelf
+
+  if (reading) return <Reader book={reading} onClose={closeReader} />
 
   const cards = visible.map((b) => (
     <BookCard key={b.id} book={b} sortable={sortable} onOpen={open} onShelves={() => setPickerFor(b.id)} onDelete={remove} />

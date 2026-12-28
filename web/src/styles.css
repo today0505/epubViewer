@@ -50,3 +50,34 @@ button.danger { background:transparent; color:var(--red); }
 .picker { list-style:none; margin:8px 0; padding:0; }
 .picker label { display:flex; align-items:center; gap:10px; padding:10px 4px; cursor:pointer; }
 .picker .bar { width:4px; height:18px; border-radius:2px; }
+
+/* ---------- 읽기 화면 ---------- */
+.reader { position:fixed; inset:0; display:flex; flex-direction:column; background:#fff; z-index:10; height:100dvh; }
+.reader-body { position:relative; flex:1; min-height:0; }
+.reader-bar { position:absolute; left:0; right:0; z-index:5; background:rgba(255,255,255,.96); box-shadow:0 0 8px rgba(0,0,0,.15); transition:transform .2s; padding:8px 12px; }
+.reader-bar.top { top:0; display:flex; align-items:center; justify-content:space-between; gap:8px; padding-top:calc(8px + env(safe-area-inset-top)); }
+.reader-bar.bottom { bottom:0; padding-bottom:calc(8px + env(safe-area-inset-bottom)); }
+.reader-bar.top.hidden { transform:translateY(-110%); }
+.reader-bar.bottom.hidden { transform:translateY(110%); }
+.reader-title { flex:1; text-align:center; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.reader-label { font-size:12px; color:var(--muted); min-height:16px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.seek { display:flex; align-items:center; gap:10px; }
+.seek input { flex:1; }
+.pct { font-size:12px; width:36px; text-align:right; }
+.zoom { display:flex; gap:4px; justify-content:center; margin-top:4px; }
+.reader-msg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; margin:0; color:var(--muted); padding:16px; text-align:center; }
+.reader-msg.error { color:var(--red); }
+.txt-scroller, .pdf-scroller { position:absolute; inset:0; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+.txt-body { max-width:720px; margin:0 auto; padding:64px 20px 96px; font-size:18px; line-height:1.85; word-break:keep-all; overflow-wrap:break-word; }
+.txt-body p { margin:0 0 .9em; text-indent:.5em; }
+.txt-block { content-visibility:auto; contain-intrinsic-size:auto 1400px; }
+.pdf-scroller { background:#e4e6ea; padding:56px 0 80px; }
+.pdf-page { margin:0 auto 10px; background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.25); }
+.pdf-page canvas { display:block; }
+.epub-host { position:absolute; inset:0; }
+.toc { background:#fff; border-radius:12px; width:100%; max-width:420px; max-height:80vh; overflow:auto; padding:12px 8px; }
+.toc h2 { margin:4px 12px 8px; font-size:18px; }
+.toc ul { list-style:none; margin:0; padding:0; }
+.toc button { width:100%; text-align:left; color:var(--fg); padding:9px 8px; }
+/* 상단바에 가리지 않도록 이동 위치를 아래로 띄운다 */
+.txt-body p, .pdf-page { scroll-margin-top: 56px; }
