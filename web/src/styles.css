@@ -1,0 +1,25 @@
+:root { --blue:#1f8ce6; --red:#ff3b30; --bg:#fff; --fg:#222; --muted:#888; font-family: system-ui, -apple-system, "Noto Sans KR", sans-serif; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); }
+button { font:inherit; border:0; border-radius:8px; padding:8px 14px; background:var(--blue); color:#fff; cursor:pointer; }
+button:disabled { opacity:.5; cursor:default; }
+button.ghost { background:transparent; color:var(--muted); }
+button.small { padding:2px 6px; font-size:12px; }
+.login { max-width:320px; margin:20vh auto; padding:0 16px; text-align:center; }
+.login form { display:flex; flex-direction:column; gap:10px; }
+input[type=password] { font:inherit; padding:10px; border:1px solid #ddd; border-radius:8px; }
+.error { color:var(--red); margin:0; font-size:14px; }
+.library { max-width:1100px; margin:0 auto; padding:16px; }
+.library header { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.library h1 { margin:0; font-size:22px; display:flex; align-items:center; gap:8px; }
+.actions { display:flex; gap:8px; }
+.message { background:#f6f6f6; padding:8px 12px; border-radius:8px; white-space:pre-wrap; font:13px/1.5 inherit; }
+.empty { color:var(--muted); text-align:center; margin-top:15vh; }
+.grid { list-style:none; margin:20px 0; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:20px 14px; }
+.cover { position:relative; width:100%; aspect-ratio:2/3; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:10px; background:linear-gradient(160deg,#e9eef5,#cfd8e6); color:#334; border-radius:6px; box-shadow:0 2px 6px rgba(0,0,0,.18); }
+.cover-title { font-size:14px; font-weight:600; word-break:keep-all; overflow:hidden; display:-webkit-box; -webkit-line-clamp:5; -webkit-box-orient:vertical; }
+.badge { font-size:10px; font-weight:700; padding:2px 6px; border-radius:4px; background:#fff; color:#555; }
+.dot { display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--red); }
+.dot.corner { position:absolute; top:-4px; right:-4px; width:14px; height:14px; border:2px solid #fff; box-sizing:content-box; }
+.meta { display:flex; align-items:center; justify-content:space-between; gap:4px; margin-top:6px; }
+.title { font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
