@@ -19,6 +19,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { api, ApiError, isOffline, type Book, type Shelf } from './api'
 import { offline } from './offline'
 import { flushAllDirty } from './reader/sync'
+import { flushAllDirtyAnnotations } from './annotations'
 import { errorText, explain } from './text'
 import { ShelfEditor, ShelfPicker } from './ShelfDialogs'
 import { Reader } from './reader/Reader'
@@ -70,7 +71,7 @@ export function Library({ onLogout }: { onLogout: () => void }) {
   const refresh = useCallback(async () => {
     try {
       // 오프라인으로 읽어 둔 기록부터 올린다 (오래 걸리면 기다리지 않는다)
-      await Promise.race([flushAllDirty(), new Promise((r) => setTimeout(r, 2500))]).catch(() => undefined)
+      await Promise.race([Promise.all([flushAllDirty(), flushAllDirtyAnnotations()]), new Promise((r) => setTimeout(r, 2500))]).catch(() => undefined)
       const [b, s] = await Promise.all([api.listBooks(), api.listShelves()])
       setBooks(await mergeLocal(b.books))
       setShelves(s.shelves)

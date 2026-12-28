@@ -21,6 +21,25 @@ export type RemoteProgress = {
   updatedAt: number
 }
 
+export type AnnotationKind = 'bookmark' | 'highlight'
+
+/** 서버로 올리는 변경 */
+export type AnnotationChange = {
+  id: string
+  kind: AnnotationKind
+  locator: string
+  fraction: number
+  label?: string | null
+  text?: string | null
+  note?: string | null
+  color?: string | null
+  createdAt: number
+  deleted: boolean
+}
+
+/** 서버가 돌려주는 항목 (updatedAt은 서버가 매긴 시각) */
+export type RemoteAnnotation = AnnotationChange & { updatedAt: number }
+
 export type Shelf = {
   id: string
   name: string
@@ -85,5 +104,9 @@ export const api = {
     id: string,
     body: { locator: string; fraction: number; label?: string; deviceId: string; baseUpdatedAt: number; force?: boolean },
   ) => json<{ ok: true; updatedAt: number }>('PUT', `/api/books/${id}/progress`, body),
+  getSettings: () => request<{ settings: Record<string, unknown> | null; updatedAt: number }>('/api/settings'),
+  putSettings: (settings: unknown) => json<{ ok: true; updatedAt: number }>('PUT', '/api/settings', { settings }),
+  syncAnnotations: (id: string, body: { since: number; changes: AnnotationChange[] }) =>
+    json<{ serverTime: number; items: RemoteAnnotation[] }>('POST', `/api/books/${id}/annotations/sync`, body),
   fileUrl: (id: string) => `/api/books/${id}/file`,
 }

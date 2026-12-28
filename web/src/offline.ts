@@ -2,8 +2,30 @@
  * 기기 안 저장소 (IndexedDB)
  * - files:    열어 본 책 파일. 책 id가 곧 내용(해시)에 묶여 있어 한 번 저장하면 바뀌지 않는다.
  * - progress: 읽은 위치. 서버에 아직 못 올린 것(dirty)도 여기에 둔다.
- * - meta:     서재/책장 목록 사본 (오프라인에서 서재를 띄우기 위함)
+ * - meta:     서재/책장 목록 사본 (오프라인에서 서재를 띄우기 위함), 동기화 기준 시각
+ * - annotations: 북마크/하이라이트. 서버에 아직 못 올린 것(dirty)과 삭제 표시도 여기에 둔다.
  */
+
+export type Annotation = {
+  id: string
+  bookId: string
+  kind: 'bookmark' | 'highlight'
+  /** 형식별 위치. TXT 북마크: 글자 오프셋 / PDF 북마크: 쪽 번호 / EPUB: CFI / TXT·PDF 하이라이트: JSON */
+  locator: string
+  /** 책 안에서의 대략적 위치 0~1 (목록 정렬용) */
+  fraction: number
+  label?: string
+  text?: string
+  note?: string
+  color?: string
+  createdAt: number
+  /** 서버가 매긴 마지막 변경 시각 (서버에 올린 적 없으면 0) */
+  updatedAt: number
+  /** 지워졌지만 서버에 아직 알리지 못한 것 */
+  deleted: boolean
+  /** 서버에 아직 올리지 못한 변경이 있는가 */
+  dirty: boolean
+}
 
 export type LocalProgress = {
   bookId: string
@@ -24,12 +46,14 @@ let dbPromise: Promise<IDBDatabase> | null = null
 
 function open(): Promise<IDBDatabase> {
   dbPromise ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1)
+    const req = indexedDB.open(DB_NAME, 2)
     req.onupgradeneeded = () => {
       const db = req.result
-      db.createObjectStore('files', { keyPath: 'bookId' })
-      db.createObjectStore('progress', { keyPath: 'bookId' })
-      db.createObjectStore('meta', { keyPath: 'key' })
+      // 버전 1에서 올라오는 기기에는 앞의 세 저장소가 이미 있다.
+      if (!db.objectStoreNames.contains('files')) db.createObjectStore('files', { keyPath: 'bookId' })
+      if (!db.objectStoreNames.contains('progress')) db.createObjectStore('progress', { keyPath: 'bookId' })
+      if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'key' })
+      if (!db.objectStoreNames.contains('annotations')) db.createObjectStore('annotations', { keyPath: 'id' }).createIndex('bookId', 'bookId')
     }
     req.onsuccess = () => resolve(req.result)
     req.onerror = () => {
@@ -80,6 +104,16 @@ export const offline = {
   putProgress: (p: LocalProgress) => run('progress', 'readwrite', (s) => s.put(p)),
   allProgress: () => run<LocalProgress[]>('progress', 'readonly', (s) => s.getAll()),
   deleteProgress: (bookId: string) => run('progress', 'readwrite', (s) => s.delete(bookId)),
+
+  annotationsOf: (bookId: string) =>
+    run<Annotation[]>('annotations', 'readonly', (s) => s.index('bookId').getAll(bookId)),
+  putAnnotation: (a: Annotation) => run('annotations', 'readwrite', (s) => s.put(a)),
+  deleteAnnotation: (id: string) => run('annotations', 'readwrite', (s) => s.delete(id)),
+  /** 서버에 아직 못 올린 북마크/하이라이트가 있는 모든 책 */
+  async dirtyBookIds(): Promise<string[]> {
+    const all = await run<Annotation[]>('annotations', 'readonly', (s) => s.getAll())
+    return [...new Set(all.filter((a) => a.dirty).map((a) => a.bookId))]
+  },
 
   getMeta: <T>(key: string) => run<{ key: string; value: T } | undefined>('meta', 'readonly', (s) => s.get(key)).then((r) => r?.value),
   putMeta: (key: string, value: unknown) => run('meta', 'readwrite', (s) => s.put({ key, value })),

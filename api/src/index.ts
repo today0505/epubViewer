@@ -3,6 +3,7 @@ import type { Context, Next } from 'hono'
 import type { AppEnv } from './env'
 import { registerShelves } from './shelves'
 import { registerProgress } from './progress'
+import { registerAnnotations } from './annotations'
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie'
 import { sign, verify } from 'hono/jwt'
 
@@ -272,6 +273,7 @@ app.delete('/api/books/:id', requireAuth, async (c) => {
   await c.env.DB.batch([
     c.env.DB.prepare('DELETE FROM shelf_books WHERE book_id = ?').bind(c.req.param('id')),
     c.env.DB.prepare('DELETE FROM progress WHERE book_id = ?').bind(c.req.param('id')),
+    c.env.DB.prepare('DELETE FROM annotations WHERE book_id = ?').bind(c.req.param('id')),
     c.env.DB.prepare('DELETE FROM books WHERE id = ? AND user_id = ?').bind(c.req.param('id'), userId),
   ])
 
@@ -285,6 +287,7 @@ app.delete('/api/books/:id', requireAuth, async (c) => {
 
 registerShelves(app, requireAuth)
 registerProgress(app, requireAuth)
+registerAnnotations(app, requireAuth)
 
 app.notFound((c) => c.json({ error: 'not_found' }, 404))
 
