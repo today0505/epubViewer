@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.wrangler/
+.dev.vars
+*.keystore
+*.jks
+android/app/build/
+.DS_Store
