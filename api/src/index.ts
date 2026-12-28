@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import type { Context, Next } from 'hono'
 import type { AppEnv } from './env'
 import { registerShelves } from './shelves'
+import { registerProgress } from './progress'
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie'
 import { sign, verify } from 'hono/jwt'
 
@@ -132,6 +133,9 @@ type BookRow = {
   size: number
   created_at: number
   first_opened_at: number | null
+  // 목록 조회 때만 채워진다 (progress 테이블과 조인)
+  fraction?: number | null
+  progress_updated_at?: number | null
 }
 
 const toBookDto = (r: BookRow) => ({
@@ -142,11 +146,15 @@ const toBookDto = (r: BookRow) => ({
   createdAt: r.created_at,
   // true면 레드닷 표시 대상 (업로드 후 한 번도 열지 않음)
   unread: r.first_opened_at === null,
+  progress: r.fraction == null ? null : { fraction: r.fraction, updatedAt: r.progress_updated_at ?? 0 },
 })
 
 app.get('/api/books', requireAuth, async (c) => {
   const { results } = await c.env.DB.prepare(
-    'SELECT id, title, format, size, created_at, first_opened_at FROM books WHERE user_id = ? ORDER BY created_at DESC',
+    `SELECT b.id, b.title, b.format, b.size, b.created_at, b.first_opened_at,
+            p.fraction AS fraction, p.updated_at AS progress_updated_at
+     FROM books b LEFT JOIN progress p ON p.book_id = b.id AND p.user_id = b.user_id
+     WHERE b.user_id = ? ORDER BY b.created_at DESC`,
   )
     .bind(c.get('userId'))
     .all<BookRow>()
@@ -263,6 +271,7 @@ app.delete('/api/books/:id', requireAuth, async (c) => {
 
   await c.env.DB.batch([
     c.env.DB.prepare('DELETE FROM shelf_books WHERE book_id = ?').bind(c.req.param('id')),
+    c.env.DB.prepare('DELETE FROM progress WHERE book_id = ?').bind(c.req.param('id')),
     c.env.DB.prepare('DELETE FROM books WHERE id = ? AND user_id = ?').bind(c.req.param('id'), userId),
   ])
 
@@ -275,6 +284,7 @@ app.delete('/api/books/:id', requireAuth, async (c) => {
 })
 
 registerShelves(app, requireAuth)
+registerProgress(app, requireAuth)
 
 app.notFound((c) => c.json({ error: 'not_found' }, 404))
 

@@ -3,6 +3,7 @@ import { elementAtTop } from './dom'
 import { decodeText, lastIndexAtOrBefore, parseText } from './txt'
 import type { ViewerHandle, ViewerProps } from './types'
 
+const SCROLL_MARGIN = 56 // styles.css의 .txt-body p { scroll-margin-top }와 같은 값
 const BLOCK_SIZE = 40 // 문단 40개씩 묶어 content-visibility로 화면 밖 렌더링 비용을 줄인다
 
 export const TxtView = forwardRef<ViewerHandle, ViewerProps>(function TxtView(
@@ -21,12 +22,33 @@ export const TxtView = forwardRef<ViewerHandle, ViewerProps>(function TxtView(
     return out
   }, [parsed])
 
+  // 화면 밖 블록은 높이를 추정값으로 두므로, 이동한 뒤 근처 블록이 실제로 그려지면서 목표가 밀린다.
+  // 그래서 이동 후 몇 프레임 동안 목표 문단이 제자리에 오도록 보정한다. 사용자가 직접 스크롤하면 즉시 멈춘다.
+  const jumpToken = useRef(0)
   const scrollToOffset = (offset: number) => {
     const el = scroller.current
     if (!el || !offsets.length) return
-    const idx = lastIndexAtOrBefore(offsets, offset)
-    el.querySelector<HTMLElement>(`[data-i="${idx}"]`)?.scrollIntoView({ block: 'start' })
+    const target = el.querySelector<HTMLElement>(`[data-i="${lastIndexAtOrBefore(offsets, offset)}"]`)
+    if (!target) return
+    const token = ++jumpToken.current
+    target.scrollIntoView({ block: 'start' })
+    let stable = 0
+    const step = (frame: number) => {
+      if (jumpToken.current !== token) return
+      if (frame > 60) return report()
+      const wanted = el.getBoundingClientRect().top + SCROLL_MARGIN
+      const delta = target.getBoundingClientRect().top - wanted
+      if (Math.abs(delta) < 1.5) {
+        if (++stable >= 4) return report()
+      } else {
+        stable = 0
+        el.scrollTop += delta
+      }
+      requestAnimationFrame(() => step(frame + 1))
+    }
+    requestAnimationFrame(() => step(0))
   }
+  const cancelJump = () => void jumpToken.current++
 
   useImperativeHandle(ref, () => ({
     goLeft: () => scroller.current?.scrollBy({ top: -scroller.current.clientHeight * 0.9, behavior: 'smooth' }),
@@ -42,7 +64,7 @@ export const TxtView = forwardRef<ViewerHandle, ViewerProps>(function TxtView(
   // 처음 위치로 이동
   useEffect(() => {
     if (initialLocator) scrollToOffset(Number(initialLocator) || 0)
-    report()
+    else report()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [parsed])
 
@@ -70,6 +92,9 @@ export const TxtView = forwardRef<ViewerHandle, ViewerProps>(function TxtView(
       className="txt-scroller"
       ref={scroller}
       onScroll={onScroll}
+      onWheel={cancelJump}
+      onTouchStart={cancelJump}
+      onPointerDown={cancelJump}
       onClick={(e) => {
         if (window.getSelection()?.toString()) return
         const r = e.currentTarget.getBoundingClientRect()

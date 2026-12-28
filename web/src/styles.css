@@ -81,3 +81,11 @@ button.danger { background:transparent; color:var(--red); }
 .toc button { width:100%; text-align:left; color:var(--fg); padding:9px 8px; }
 /* 상단바에 가리지 않도록 이동 위치를 아래로 띄운다 */
 .txt-body p, .pdf-page { scroll-margin-top: 56px; }
+
+/* ---------- 진행도 / 오프라인 ---------- */
+.cover .pbar { position:absolute; left:8px; right:8px; bottom:8px; height:4px; border-radius:2px; background:rgba(0,0,0,.15); overflow:hidden; }
+.cover .pbar span { display:block; height:100%; background:var(--blue); }
+.done-badge { position:absolute; left:8px; bottom:8px; font-size:11px; font-weight:700; color:#fff; background:#4caf50; border-radius:4px; padding:1px 6px; }
+.cover .saved { position:absolute; top:6px; left:8px; font-size:9px; color:#4caf50; }
+.cover.dim { opacity:.4; }
+.offline-banner { background:#fff4e5; color:#8a5a00; padding:8px 12px; border-radius:8px; font-size:13px; margin:10px 0 0; }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api } from './api'
+import { api, isOffline } from './api'
 import { Library } from './Library'
 import { explain } from './text'
 
@@ -9,8 +9,16 @@ export function App() {
   useEffect(() => {
     api
       .me()
-      .then(() => setAuthed(true))
-      .catch(() => setAuthed(false))
+      .then(() => {
+        localStorage.setItem('sr_authed', '1')
+        setAuthed(true)
+      })
+      .catch((e) => {
+        // 서버에 닿지 못했을 뿐(오프라인)이고 전에 로그인한 적이 있으면 로그인 상태로 둔다. 저장된 책을 읽을 수 있어야 한다.
+        if (isOffline(e) && localStorage.getItem('sr_authed')) return setAuthed(true)
+        localStorage.removeItem('sr_authed')
+        setAuthed(false)
+      })
   }, [])
 
   if (authed === null) return null
@@ -28,6 +36,7 @@ function Login({ onDone }: { onDone: () => void }) {
     setError('')
     try {
       await api.login(password)
+      localStorage.setItem('sr_authed', '1')
       onDone()
     } catch (err) {
       setError(explain(err))

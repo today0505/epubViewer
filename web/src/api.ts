@@ -8,6 +8,17 @@ export type Book = {
   createdAt: number
   /** 업로드 후 한 번도 열지 않은 책 → 레드닷 */
   unread: boolean
+  /** 서버에 저장된 읽은 위치 (없으면 null) */
+  progress: { fraction: number; updatedAt: number } | null
+}
+
+export type RemoteProgress = {
+  locator: string
+  fraction: number
+  label: string | null
+  deviceId: string
+  /** 서버가 매긴 저장 시각 */
+  updatedAt: number
 }
 
 export type Shelf = {
@@ -22,6 +33,7 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     public code: string,
+    public data?: unknown,
   ) {
     super(code)
   }
@@ -30,12 +42,15 @@ export class ApiError extends Error {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, { credentials: 'same-origin', ...init })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new ApiError(res.status, (data as { error?: string }).error ?? 'error')
+  if (!res.ok) throw new ApiError(res.status, (data as { error?: string }).error ?? 'error', data)
   return data as T
 }
 
 const json = <T,>(method: string, path: string, body: unknown) =>
   request<T>(path, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+
+/** 서버에 닿지 못한 경우(오프라인, 서버 오류). 401/404 같은 "서버가 답한" 오류와 구분한다. */
+export const isOffline = (e: unknown) => !(e instanceof ApiError) || e.status >= 500
 
 export const api = {
   me: () => request<{ userId: string }>('/api/me'),
@@ -65,5 +80,10 @@ export const api = {
   addToShelf: (id: string, bookId: string) => json<{ ok: true }>('POST', `/api/shelves/${id}/books`, { bookId }),
   removeFromShelf: (id: string, bookId: string) =>
     request<{ ok: true }>(`/api/shelves/${id}/books/${bookId}`, { method: 'DELETE' }),
+  getProgress: (id: string) => request<{ progress: RemoteProgress | null }>(`/api/books/${id}/progress`),
+  putProgress: (
+    id: string,
+    body: { locator: string; fraction: number; label?: string; deviceId: string; baseUpdatedAt: number; force?: boolean },
+  ) => json<{ ok: true; updatedAt: number }>('PUT', `/api/books/${id}/progress`, body),
   fileUrl: (id: string) => `/api/books/${id}/file`,
 }
