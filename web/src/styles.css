@@ -1,4 +1,4 @@
-:root { --blue:#1f8ce6; --red:#ff3b30; --bg:#fff; --fg:#222; --muted:#888; font-family: system-ui, -apple-system, "Noto Sans KR", sans-serif; }
+:root { --blue:#1f8ce6; --red:#ff3b30; --bg:#fff; --fg:#222; --muted:#888; --card:#fff; --line:#e4e6ea; --soft:#f6f6f6; font-family: system-ui, -apple-system, "Noto Sans KR", sans-serif; }
 * { box-sizing: border-box; }
 body { margin:0; background:var(--bg); color:var(--fg); }
 button { font:inherit; border:0; border-radius:8px; padding:8px 14px; background:var(--blue); color:#fff; cursor:pointer; }
@@ -163,3 +163,76 @@ textarea.text { width:100%; box-sizing:border-box; font:inherit; padding:10px; b
 
 .reader-bar.top button { padding:8px 9px; }
 .reader-bar.top .star { padding:6px 8px; }
+
+/* ---------- 모바일 서재 (폭 640px 이하) ----------
+   PC 화면은 그대로 두고, 폰에서만 책장 목록 서랍이 있는 화면으로 바꾼다.
+   폰이 어두운 모드면 서재도 어두운 바탕을 쓴다. (읽기 화면은 자체 테마를 따른다) */
+.m-only { display:none; }
+button.icon { background:transparent; color:inherit; padding:8px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; position:relative; }
+button.text-btn { background:transparent; color:var(--blue); font-weight:600; padding:8px 10px; }
+@media (max-width:640px) {
+  .desk { display:none !important; }
+  .m-only { display:flex; }
+  .library { padding:0 0 calc(24px + env(safe-area-inset-bottom)); min-height:100dvh; background:var(--bg); color:var(--fg); }
+  .library > .message, .library > .offline-banner, .library > .empty, .library > .grid { margin-left:16px; margin-right:16px; }
+  .m-top { align-items:center; gap:2px; padding:calc(10px + env(safe-area-inset-top)) 8px 4px 16px; position:relative; }
+  .m-top .dot { display:none; }
+  .m-top h1 { flex:1; margin:0; font-size:22px; font-weight:800; display:flex; align-items:center; gap:8px; }
+  .m-sub { align-items:center; gap:2px; padding:6px 8px 6px 8px; border-bottom:1px solid var(--line); position:relative; }
+  .m-name { font-size:18px; margin-left:4px; }
+  .m-count { color:var(--muted); font-size:15px; margin-left:6px; }
+  .m-sub .spacer { flex:1; }
+  .m-hint { margin:6px 16px 0; color:var(--muted); font-size:12px; }
+  .corner-sm { position:absolute; top:6px; right:4px; width:9px; height:9px; }
+  .menu-scrim { position:fixed; inset:0; z-index:14; }
+  .popmenu { position:absolute; right:10px; top:100%; z-index:15; list-style:none; margin:0; padding:6px 0; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:0 8px 24px rgba(0,0,0,.25); min-width:200px; }
+  .popmenu button { width:100%; text-align:left; background:transparent; color:var(--fg); border-radius:0; padding:12px 16px; display:flex; justify-content:space-between; gap:12px; }
+  .grid { margin-top:16px; margin-bottom:16px; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px 12px; }
+  /* 평소에는 표지와 제목만 보이고, 편집을 누르면 책장·삭제 버튼이 나온다 */
+  .grid .meta .row { display:none; }
+  .grid.book-edit .meta { flex-direction:column; align-items:flex-start; }
+  .grid.book-edit .meta .row { display:flex; width:100%; justify-content:space-between; }
+  .grid.book-edit .meta .row button { color:var(--blue); padding:6px 2px; font-size:13px; }
+  .grid.book-edit .meta .row button:last-child { color:var(--red); }
+  .empty { margin-top:12vh; }
+  .library .message { background:var(--soft); }
+  /* 책장 목록 서랍 */
+  .drawer { position:fixed; inset:0; z-index:25; background:var(--bg); color:var(--fg); display:flex; flex-direction:column; animation:drawer-in .18s ease-out; }
+  @keyframes drawer-in { from { transform:translateX(-24px); opacity:0; } to { transform:none; opacity:1; } }
+  .d-head { display:flex; align-items:center; gap:10px; padding:calc(10px + env(safe-area-inset-top)) 8px 10px 8px; border-bottom:1px solid var(--line); }
+  .d-head strong { font-size:19px; margin-left:4px; }
+  .d-head .spacer { flex:1; }
+  .d-body { flex:1; overflow:auto; padding-bottom:calc(24px + env(safe-area-inset-bottom)); }
+  .d-list { list-style:none; margin:0; padding:0; }
+  .d-list li { border-bottom:1px solid var(--line); }
+  .d-list li.dragging { opacity:.6; background:var(--soft); position:relative; z-index:2; }
+  .d-row { display:flex; align-items:center; width:100%; background:transparent; color:var(--fg); border-radius:0; padding:0 8px 0 0; text-align:left; }
+  button.d-row, .d-row .d-main { padding:16px 12px 16px 0; }
+  .d-row .d-main { flex:1; min-width:0; display:flex; align-items:center; background:transparent; color:inherit; border-radius:0; text-align:left; }
+  .d-row.on { background:rgba(31,140,230,.14); }
+  .d-check { width:56px; flex:none; display:inline-flex; justify-content:center; color:var(--blue); }
+  .d-bar { width:4px; height:18px; border-radius:2px; margin-right:12px; flex:none; }
+  .d-name { flex:1; min-width:0; font-size:17px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .d-row .count { font-size:14px; margin-left:8px; }
+  .d-row.add { color:var(--blue); font-weight:700; }
+  .d-section { display:flex; align-items:center; justify-content:space-between; width:100%; background:var(--soft); color:var(--muted); padding:12px 16px; font-size:15px; border-radius:0; border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
+  button.d-section { text-align:left; }
+  .chev { display:inline-flex; transition:transform .15s; }
+  .chev.closed { transform:rotate(180deg); }
+  .d-hint { color:var(--muted); font-size:12px; margin:12px 16px; }
+  .library .modal, .library .picker label { color:var(--fg); }
+}
+@media (max-width:640px) and (prefers-color-scheme:dark) {
+  :root { --bg:#1a1a1a; --fg:#f2f2f2; --muted:#9a9a9a; --card:#262626; --line:#333; --soft:#2c2c2c; }
+  body:has(.library) { background:var(--bg); }
+  .library .cover { background:linear-gradient(160deg,#3a3f4a,#272a31); color:#e8e8e8; }
+  .library .badge { background:#444; color:#ddd; }
+  .library .dot.corner { border-color:var(--bg); }
+  .library .modal { background:var(--card); }
+  .library input.text { background:var(--soft); color:var(--fg); border-color:var(--line); }
+  .library .swatch { border-color:var(--card); }
+  .library .swatch.on { box-shadow:0 0 0 2px #fff; }
+  .library .offline-banner { background:#3a2e12; color:#f0c674; }
+  .library .tab.dragging { background:var(--soft); }
+  .library button.ghost { color:var(--muted); }
+}

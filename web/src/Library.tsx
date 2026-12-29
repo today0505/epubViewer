@@ -13,6 +13,7 @@ import {
   arrayMove,
   horizontalListSortingStrategy,
   rectSortingStrategy,
+  verticalListSortingStrategy,
   useSortable,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
@@ -44,6 +45,10 @@ export function Library({ onLogout }: { onLogout: () => void }) {
   const [pickerFor, setPickerFor] = useState<string | null>(null)
   const [reading, setReading] = useState<Book | null>(null)
   const [offlineMode, setOfflineMode] = useState(false)
+  // 모바일 전용 화면 상태: 책장 목록 서랍, 더보기 메뉴, 책 편집 모드
+  const [drawer, setDrawer] = useState(false)
+  const [menu, setMenu] = useState<'top' | 'sub' | null>(null)
+  const [bookEdit, setBookEdit] = useState(false)
   const [cached, setCached] = useState<{ ids: Set<string>; bytes: number }>({ ids: new Set(), bytes: 0 })
   const input = useRef<HTMLInputElement>(null)
 
@@ -237,13 +242,119 @@ export function Library({ onLogout }: { onLogout: () => void }) {
 
   if (reading) return <Reader book={reading} onClose={closeReader} />
 
+  const viewName = shelf ? shelf.name : view === 'all' ? '기본 책장' : (smartLabels[view] ?? '기본 책장')
+  const pick = (v: View) => {
+    setView(v)
+    setDrawer(false)
+    setBookEdit(false)
+  }
+  const clearStorage = async () => {
+    setMenu(null)
+    if (!confirm(`이 기기에 저장된 책 ${cached.ids.size}권(${mb(cached.bytes)})을 지울까요?\n서버의 책과 읽은 위치는 그대로이고, 다시 열면 내려받습니다.`)) return
+    await offline.clearFiles()
+    await loadCached()
+  }
+  const logout = async () => {
+    await api.logout().catch(() => undefined)
+    localStorage.removeItem('sr_authed')
+    onLogout()
+  }
+
   const cards = visible.map((b) => (
     <BookCard key={b.id} book={b} sortable={sortable} saved={cached.ids.has(b.id)} dim={offlineMode && !cached.ids.has(b.id)} onOpen={open} onShelves={() => setPickerFor(b.id)} onDelete={remove} />
   ))
 
   return (
     <main className="library">
-      <header>
+      <input
+        ref={input}
+        type="file"
+        multiple
+        hidden
+        accept=".epub,.pdf,.txt,application/epub+zip,application/pdf,text/plain"
+        onChange={(e) => upload(e.target.files)}
+      />
+      <div className="m-only m-top">
+        <h1>
+          내 서재 {unreadTotal > 0 && <span className="dot" title={`안 읽은 책 ${unreadTotal}권`} />}
+        </h1>
+        <button className="icon" aria-label="책 추가" disabled={uploading} onClick={() => input.current?.click()}>
+          <Icon k="plus" />
+        </button>
+        <button className="icon" aria-label="더보기" onClick={() => setMenu(menu === 'top' ? null : 'top')}>
+          <Icon k="kebab" />
+        </button>
+        {menu === 'top' && (
+          <>
+            <div className="menu-scrim" onClick={() => setMenu(null)} />
+            <ul className="popmenu" role="menu">
+              {cached.ids.size > 0 && (
+                <li>
+                  <button role="menuitem" onClick={clearStorage}>
+                    저장 공간 비우기 <span className="count">{mb(cached.bytes)}</span>
+                  </button>
+                </li>
+              )}
+              <li>
+                <button role="menuitem" onClick={logout}>
+                  로그아웃
+                </button>
+              </li>
+            </ul>
+          </>
+        )}
+      </div>
+      <div className="m-only m-sub">
+        <button className="icon" aria-label="책장 목록" onClick={() => setDrawer(true)}>
+          <Icon k="menu" />
+          {unreadTotal > 0 && <span className="dot corner-sm" />}
+        </button>
+        <strong className="m-name">{viewName}</strong>
+        <span className="m-count">{visible.length}</span>
+        <span className="spacer" />
+        {visible.length > 0 && (
+          <button className={`text-btn ${bookEdit ? 'on' : ''}`} onClick={() => setBookEdit(!bookEdit)}>
+            {bookEdit ? '완료' : '편집'}
+          </button>
+        )}
+        <button className="icon" aria-label="더보기" onClick={() => setMenu(menu === 'sub' ? null : 'sub')}>
+          <Icon k="kebab" />
+        </button>
+        {menu === 'sub' && (
+          <>
+            <div className="menu-scrim" onClick={() => setMenu(null)} />
+            <ul className="popmenu sub" role="menu">
+              {shelf && (
+                <li>
+                  <button
+                    role="menuitem"
+                    onClick={() => {
+                      setMenu(null)
+                      setEditing(shelf)
+                    }}
+                  >
+                    책장 편집
+                  </button>
+                </li>
+              )}
+              <li>
+                <button
+                  role="menuitem"
+                  onClick={() => {
+                    setMenu(null)
+                    setEditing('new')
+                  }}
+                >
+                  새 책장 추가
+                </button>
+              </li>
+            </ul>
+          </>
+        )}
+      </div>
+      {shelf && shelf.bookIds.length > 1 && <p className="m-only m-hint">책을 길게 눌러 순서를 바꿀 수 있어요</p>}
+
+      <header className="desk">
         <h1>
           내 서재 {unreadTotal > 0 && <span className="dot" title={`안 읽은 책 ${unreadTotal}권`} />}
         </h1>
@@ -275,17 +386,9 @@ export function Library({ onLogout }: { onLogout: () => void }) {
             로그아웃
           </button>
         </div>
-        <input
-          ref={input}
-          type="file"
-          multiple
-          hidden
-          accept=".epub,.pdf,.txt,application/epub+zip,application/pdf,text/plain"
-          onChange={(e) => upload(e.target.files)}
-        />
       </header>
 
-      <nav className="tabs" aria-label="책장">
+      <nav className="tabs desk" aria-label="책장">
         <button className={`tab ${view === 'all' ? 'on' : ''}`} onClick={() => setView('all')}>
           전체 <span className="count">{books.length}</span>
         </button>
@@ -313,7 +416,7 @@ export function Library({ onLogout }: { onLogout: () => void }) {
       </nav>
 
       {shelf && (
-        <div className="shelf-head">
+        <div className="shelf-head desk">
           <strong style={{ borderColor: shelf.color }}>{shelf.name}</strong>
           <span className="hint">
             {shelf.bookIds.length > 1 ? '책을 길게 눌러(PC는 끌어서) 순서를 바꿀 수 있어요' : ''}
@@ -342,13 +445,33 @@ export function Library({ onLogout }: { onLogout: () => void }) {
       ) : sortable ? (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onBooksDragEnd}>
           <SortableContext items={visible.map((b) => b.id)} strategy={rectSortingStrategy}>
-            <ul className="grid">{cards}</ul>
+            <ul className={`grid ${bookEdit ? 'book-edit' : ''}`}>{cards}</ul>
           </SortableContext>
         </DndContext>
       ) : (
-        <ul className="grid">{cards}</ul>
+        <ul className={`grid ${bookEdit ? 'book-edit' : ''}`}>{cards}</ul>
       )}
 
+      {drawer && (
+        <ShelfDrawer
+          view={view}
+          shelves={shelves}
+          sensors={sensors}
+          counts={{ all: books.length, unread: unreadTotal, reading: readingTotal, finished: finishedTotal }}
+          unreadIn={unreadIn}
+          onPick={pick}
+          onClose={() => setDrawer(false)}
+          onAdd={() => {
+            setDrawer(false)
+            setEditing('new')
+          }}
+          onEdit={(sh) => {
+            setDrawer(false)
+            setEditing(sh)
+          }}
+          onDragEnd={onTabsDragEnd}
+        />
+      )}
       {editing && (
         <ShelfEditor
           shelf={editing === 'new' ? undefined : editing}
@@ -464,6 +587,140 @@ function SortableItem({ id, children }: { id: string; children: React.ReactNode 
       {...listeners}
     >
       {children}
+    </li>
+  )
+}
+
+function Icon({ k }: { k: 'menu' | 'kebab' | 'plus' | 'check' | 'chevron' }) {
+  const common = { width: 24, height: 24, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true }
+  if (k === 'menu') return <svg {...common}><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+  if (k === 'plus') return <svg {...common}><path d="M12 5v14M5 12h14" /></svg>
+  if (k === 'check') return <svg {...common}><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+  if (k === 'chevron') return <svg {...common}><path d="M6 15l6-6 6 6" /></svg>
+  return (
+    <svg {...common} fill="currentColor" stroke="none">
+      <circle cx="12" cy="5" r="1.8" />
+      <circle cx="12" cy="12" r="1.8" />
+      <circle cx="12" cy="19" r="1.8" />
+    </svg>
+  )
+}
+
+/** 모바일 책장 목록: 전체 화면 서랍. 기본 책장, 자동 책장, 내 책장(접었다 펼침)이 있다. */
+function ShelfDrawer({
+  view,
+  shelves,
+  sensors,
+  counts,
+  unreadIn,
+  onPick,
+  onClose,
+  onAdd,
+  onEdit,
+  onDragEnd,
+}: {
+  view: View
+  shelves: Shelf[]
+  sensors: ReturnType<typeof useSensors>
+  counts: { all: number; unread: number; reading: number; finished: number }
+  unreadIn: (s: Shelf) => number
+  onPick: (v: View) => void
+  onClose: () => void
+  onAdd: () => void
+  onEdit: (s: Shelf) => void
+  onDragEnd: (e: DragEndEvent) => void
+}) {
+  const [edit, setEdit] = useState(false)
+  const [open, setOpen] = useState(true)
+  useEffect(() => {
+    // 서랍이 열린 동안 뒤로가기는 서랍만 닫는다.
+    history.pushState({ drawer: true }, '')
+    const onPop = () => onClose()
+    window.addEventListener('popstate', onPop)
+    return () => {
+      window.removeEventListener('popstate', onPop)
+      if (history.state?.drawer) history.back()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const row = (id: View, label: string, count: number, red = false) => (
+    <li key={id}>
+      <button className={`d-row ${view === id ? 'on' : ''}`} onClick={() => onPick(id)}>
+        <span className="d-check">{view === id && <Icon k="check" />}</span>
+        <span className="d-name">{label}</span>
+        <span className={`count ${red && count > 0 ? 'red' : ''}`}>{count}</span>
+      </button>
+    </li>
+  )
+  return (
+    <div className="drawer" role="dialog" aria-label="책장 목록">
+      <div className="d-head">
+        <button className="icon" aria-label="닫기" onClick={onClose}>
+          <Icon k="menu" />
+        </button>
+        <strong>책장 목록</strong>
+        <span className="spacer" />
+        <button className={`text-btn ${edit ? 'on' : ''}`} onClick={() => setEdit(!edit)}>
+          {edit ? '완료' : '편집'}
+        </button>
+      </div>
+      <div className="d-body">
+        <ul className="d-list">{row('all', '기본 책장', counts.all)}</ul>
+        <div className="d-section">자동 책장</div>
+        <ul className="d-list">
+          {row('unread', '안 읽음', counts.unread, true)}
+          {row('reading', '읽는 중', counts.reading)}
+          {row('finished', '완독', counts.finished)}
+        </ul>
+        <button className="d-section toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <span>내 책장</span>
+          <span className={`chev ${open ? '' : 'closed'}`}>
+            <Icon k="chevron" />
+          </span>
+        </button>
+        {open && (
+          <ul className="d-list">
+            <li>
+              <button className="d-row add" onClick={onAdd}>
+                <span className="d-check">
+                  <Icon k="plus" />
+                </span>
+                <span className="d-name">새 책장 추가</span>
+              </button>
+            </li>
+            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+              <SortableContext items={shelves.map((s) => s.id)} strategy={verticalListSortingStrategy}>
+                {shelves.map((s) => (
+                  <DrawerShelf key={s.id} shelf={s} active={view === s.id} unread={unreadIn(s)} edit={edit} onPick={() => onPick(s.id)} onEdit={() => onEdit(s)} />
+                ))}
+              </SortableContext>
+            </DndContext>
+          </ul>
+        )}
+        {shelves.length > 1 && open && <p className="d-hint">책장을 길게 눌러 순서를 바꿀 수 있어요</p>}
+      </div>
+    </div>
+  )
+}
+
+function DrawerShelf({ shelf, active, unread, edit, onPick, onEdit }: { shelf: Shelf; active: boolean; unread: number; edit: boolean; onPick: () => void; onEdit: () => void }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: shelf.id })
+  return (
+    <li ref={setNodeRef} className={isDragging ? 'dragging' : undefined} style={{ transform: CSS.Translate.toString(transform), transition }} {...attributes} {...listeners}>
+      <div className={`d-row ${active ? 'on' : ''}`}>
+        <button className="d-main" onClick={onPick}>
+          <span className="d-check">{active && <Icon k="check" />}</span>
+          <span className="d-bar" style={{ background: shelf.color }} />
+          <span className="d-name">{shelf.name}</span>
+          <span className="count">{shelf.bookIds.length}</span>
+          {unread > 0 && <span className="count red">{unread}</span>}
+        </button>
+        {edit && (
+          <button className="text-btn" onClick={onEdit}>
+            수정
+          </button>
+        )}
+      </div>
     </li>
   )
 }
